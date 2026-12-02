@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0a1420">
+<title>幸運轉輪 Demo — HTML5 Canvas 五軸滾輪引擎示範</title>
+<meta name="description" content="免費的 HTML5 Canvas 滾輪遊戲視覺示範：五軸三列、五條連線、離屏快取與粒子物件池。僅供技術展示，不涉及金錢或投注。">
+<meta name="keywords" content="HTML5 Canvas,Canvas 遊戲,滾輪引擎,五軸三列,Web Audio,物件池,離屏渲染,RWD,前端示範,無投注遊戲">
+<meta name="author" content="Lumen Arcade">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1">
+<link rel="canonical" href="https://vip-4.github.io/lumen-casino-arcade/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lumen Arcade">
+<meta property="og:locale" content="zh_Hant_TW">
+<meta property="og:title" content="幸運轉輪 Demo — HTML5 Canvas 滾輪引擎示範">
+<meta property="og:description" content="免費的 HTML5 Canvas 滾輪視覺示範，展示五軸狀態機、離屏精靈快取與金幣粒子池。純積分、無投注。">
+<meta property="og:url" content="https://vip-4.github.io/lumen-casino-arcade/">
+<meta property="og:image" content="https://vip-4.github.io/lumen-casino-arcade/og.png">
+<meta property="og:image:alt" content="五軸三列轉輪畫面截圖">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@lumenarcade">
+<meta name="twitter:title" content="幸運轉輪 Demo — HTML5 Canvas 滾輪引擎示範">
+<meta name="twitter:description" content="純前端視覺示範：五軸狀態機、離屏快取、粒子池與 RWD。無金錢交易。">
+<meta name="twitter:image" content="https://vip-4.github.io/lumen-casino-arcade/og.png">
+<meta name="twitter:image:alt" content="五軸三列轉輪畫面截圖">
+<style>
+  :root{
+    --bg:#0a1420; --panel:#12233a; --panel2:#0f1d30;
+    --line:rgba(255,255,255,.10); --ink:#eaf2ff; --muted:#93a6c0;
+    --gold:#ffcf5c; --red:#e5484d; --green:#37c47a; --accent:#4aa8ff;
+    --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:calc(14px + var(--safe-t)) 14px calc(28px + var(--safe-b))}
+  header h1{font-size:clamp(19px,3.4vw,28px);margin:0 0 6px;letter-spacing:.02em}
+  header h1 span{font-size:.56em;color:var(--muted);font-weight:500;margin-left:8px}
+  .notice{margin:0 0 14px;padding:9px 12px;border:1px solid rgba(255,207,92,.28);
+    border-radius:9px;background:rgba(255,207,92,.07);color:#f0d99a;font-size:12.5px;line-height:1.6}
+  .stage{position:relative;width:100%;aspect-ratio:9/13;border-radius:18px;overflow:hidden;
+    border:1px solid var(--line);background:radial-gradient(120% 90% at 50% 0%,#1b3554 0%,#0a1420 70%);
+    box-shadow:0 18px 50px rgba(0,0,0,.42)}
+  .stage.landscape{aspect-ratio:16/9}
+  .stage.portrait{aspect-ratio:9/13}
+  #cv{display:block;width:100%;height:100%;touch-action:manipulation}
+  .hud{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;justify-content:center;
+    padding:10px 12px;pointer-events:none;flex-wrap:wrap}
+  .hud div{background:rgba(8,18,32,.72);border:1px solid var(--line);border-radius:999px;
+    padding:5px 12px;font-size:12px;color:var(--muted);backdrop-filter:blur(6px)}
+  .hud b{color:var(--gold);font-size:14px;margin-left:5px;font-variant-numeric:tabular-nums}
+  .hud #state{color:var(--accent)}
+  .controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+  button{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);
+    border-radius:11px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;
+    transition:transform .09s ease,background .15s ease,box-shadow .15s ease;touch-action:manipulation}
+  button:active{transform:scale(.96)}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  #spin{background:linear-gradient(180deg,#f7d77c,var(--gold));color:#33230a;border-color:#e8b84a;
+    box-shadow:0 6px 18px rgba(255,190,70,.22);min-width:118px}
+  #spin[disabled]{opacity:.5;cursor:default;box-shadow:none}
+  button.on{background:#1d3a5c;border-color:var(--accent);color:#cfe8ff}
+  .msg{min-height:1.5em;margin:12px 0 0;color:var(--muted);font-size:13px}
+  .notes{margin-top:22px;border-top:1px solid var(--line);padding-top:16px;
+    color:var(--muted);font-size:12.5px;line-height:1.85}
+  .notes h2{color:var(--ink);font-size:15px;margin:16px 0 6px}
+  .notes code{background:var(--panel2);padding:1px 5px;border-radius:4px;color:#bcd6f5}
+  .notes pre{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:12px;overflow:auto;font-size:11.5px;color:#cfe0f5;line-height:1.6}
+  .notes ul{margin:6px 0;padding-left:20px}
+  @media (max-width:560px){.hud div{font-size:11px;padding:4px 9px}button{flex:1 1 44%}}
+  .skip{position:absolute;left:-9999px;top:0;background:var(--ink);color:var(--bg);
+    padding:8px 14px;border-radius:8px;z-index:10}
+  .skip:focus{left:12px;top:12px}
+  .answer{border-left:3px solid var(--accent);background:rgba(74,168,255,.07);
+    padding:11px 14px;border-radius:0 10px 10px 0;margin:12px 0 18px;line-height:1.8}
+  .answer strong{color:var(--ink)}
+  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+  .facts div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .facts dt{color:var(--muted);font-size:11.5px;margin-bottom:4px}
+  .facts dd{margin:0;color:var(--ink);font-size:13px;font-weight:600}
+  .faq details{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:10px 14px;margin:8px 0}
+  .faq summary{cursor:pointer;color:var(--ink);font-weight:600;font-size:13.5px}
+  .faq p{margin:10px 0 2px;color:var(--muted);font-size:12.5px;line-height:1.8}
+  footer{border-top:1px solid var(--line);margin-top:24px;padding-top:14px;
+    color:var(--muted);font-size:11.5px;line-height:1.7}
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://vip-4.github.io/lumen-casino-arcade/#website",
+      "name": "幸運轉輪 Demo",
+      "alternateName": "Lumen Arcade Slot Demo",
+      "url": "https://vip-4.github.io/lumen-casino-arcade/",
+      "inLanguage": "zh-Hant",
+      "description": "免費的 HTML5 Canvas 滾輪遊戲視覺示範，展示五軸狀態機、離屏精靈快取與粒子物件池。純積分、無投注。",
+      "publisher": {
+        "@type": "Organization",
+        "name": "Lumen Arcade"
+      }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://vip-4.github.io/lumen-casino-arcade/#app",
+      "name": "幸運轉輪 Demo",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Any modern browser",
+      "browserRequirements": "HTML5 Canvas, Web Audio API",
+      "inLanguage": "zh-Hant",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "featureList": [
+        "五軸三列滾輪",
+        "五條賠付連線",
+        "離屏精靈快取",
+        "金幣粒子物件池",
+        "橫豎屏自適應"
+      ],
+      "description": "純前端視覺示範，不涉及金錢、投注或派彩。"
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://vip-4.github.io/lumen-casino-arcade/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "這款遊戲涉及金錢或投注嗎？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "完全不涉及。畫面中的積分只是分數，不能儲值、提現或兌換，重新整理即歸零。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "使用哪些前端技術？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "使用 HTML5 Canvas 2D、Web Audio API 與原生 JavaScript ES5 相容語法；符號預繪到離屏 Canvas，粒子使用固定容量物件池。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "支援哪些螢幕尺寸？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "支援橫屏與豎屏。預設依視窗比例自動切換，也可手動鎖定橫屏或豎屏；並依 devicePixelRatio 調整畫質。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "結果是由前端決定的嗎？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "此示範版使用本地示範隨機數僅供視覺呈現。正式環境應由伺服器決定結果，前端只播放，並以 roundId 做冪等重連。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "可以直接部署到靜態託管平台嗎？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "可以。全站只有靜態檔案，無需建置步驟，適合 GitHub Pages、Cloudflare Pages、Firebase Hosting 或任何靜態託管服務。"
+          }
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://vip-4.github.io/lumen-casino-arcade/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "幸運轉輪 Demo",
+          "item": "https://vip-4.github.io/lumen-casino-arcade/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <a class="skip" href="#main">跳至主要內容</a>
+  <header>
+    <nav aria-label="遊戲導覽" style="display:flex;gap:14px;flex-wrap:wrap;margin:0 0 12px;font-size:13px">
+      <a href="./" aria-current="page" style="color:#eaf2ff;font-weight:700">幸運轉輪 Demo</a>
+      <a href="./breaker/" style="color:#8fc7ff;text-decoration:underline">霓虹打磚塊</a>
+    </nav>
+    <h1>幸運轉輪 <span>Canvas 滾輪引擎 Demo</span></h1>
+    <p class="notice">
+      本頁為純前端視覺示範：使用本地示範 RNG 與「示範積分」，不涉及金錢、投注或派彩，
+      嚴禁用於真實營運。真實產品必須由伺服器決定結果與結算。
+    </p>
+  </header>
+
+  <main id="main">
+  <section class="answer" id="summary" aria-label="重點摘要">
+    <strong>重點摘要：</strong>這是一個純前端的 HTML5 Canvas 滾輪視覺示範，五軸三列、五條連線，展示狀態機、離屏精靈快取與粒子物件池。
+    積分僅為分數，不涉及金錢、投注或派彩，可直接在靜態託管平台上部署。
+  </section>
+
+  <dl class="facts" aria-label="專案資訊">
+    <div><dt>技術棧</dt><dd>Canvas 2D · Web Audio</dd></div>
+    <div><dt>滾輪配置</dt><dd>5 軸 × 3 列</dd></div>
+    <div><dt>連線數</dt><dd>5 條</dd></div>
+    <div><dt>螢幕支援</dt><dd>橫屏 / 豎屏自適應</dd></div>
+    <div><dt>費用</dt><dd>免費 · 無內購</dd></div>
+  </dl>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" role="img" aria-label="五軸三列轉輪畫面"></canvas>
+    <div class="hud" aria-live="polite">
+      <div>示範積分<b id="pts">0</b></div>
+      <div>免費旋轉<b id="fs">0</b></div>
+      <div id="state">待機</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="spin" type="button">旋轉</button>
+    <button id="auto" type="button">自動：關</button>
+    <button id="sound" type="button" class="on">音效：開</button>
+    <button id="orient" type="button">方向：自動</button>
+  </div>
+  <p class="msg" id="msg">按下「旋轉」開始。橫豎屏會自動切換版面。</p>
+
+  <section class="notes">
+    <h2>工程說明</h2>
+    <ul>
+      <li><b>渲染</b>：所有符號預先繪製到離屏 Canvas（sprite cache），每幀僅 <code>drawImage</code>；金幣粒子使用固定容量物件池，不產生 GC 抖動。</li>
+      <li><b>狀態機</b>：<code>IDLE → SPINNING → STOPPING → EVALUATING → BIGWIN / FREESPIN → IDLE</code>，所有延遲由幀內計時器處理，切背景時整體平移，不會一次爆發。</li>
+      <li><b>表現在畫面、結果在後端</b>：本檔的 <code>DEMO_RNG</code> 與 <code>evaluateGrid()</code> 只供視覺示範；正式環境請以北段「結果契約」取代。</li>
+      <li><b>行動端</b>：iOS Safari 需在使用者手勢中解鎖 AudioContext；<code>visibilitychange</code> 時 suspend / resume；<code>touch-action:manipulation</code> 消除點擊延遲；DPR 上限 2 避免過度繪製。</li>
+    </ul>
+
+    <h2>結果契約（正式環境）</h2>
+    <pre>POST /api/spin  { roundId, betId, clientSeq }
+→ {
+  roundId: "r_8f3a…",          // 冪等鍵：同一局重送不得重複結算
+  grid: [[id,id,id], …×5],     // 後端決定，客戶端只播放
+  lines: [{line, symbol, count, amount}],
+  scatter: {count, freeSpins},
+  total, balanceAfter,
+  serverSeedHash               // 可供事後驗證，前端不持有 RNG
+}</pre>
+    <p>斷線重連時用同一 <code>roundId</code> 查詢定案結果，不要本地重抽；客戶端收到 <code>grid</code> 後再驅動滾輪停在該結果。</p>
+
+    <h2>已知取捨</h2>
+    <ul>
+      <li>使用 Canvas 2D 而非 WebGL：相容性優先，低階機型不易遇到 context lost；若改 WebGL 需監聽 <code>webglcontextlost</code> 並重建資源。</li>
+      <li>音效為 Web Audio 合成，無外部素材；首次觸碰前保持靜音是預期行為。</li>
+      <li>示範積分不持久化，重新整理即歸零。</li>
+    </ul>
+  </section>
+
+  <section class="faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">常見問題</h2>
+    <details>
+      <summary>這款遊戲涉及金錢或投注嗎？</summary>
+      <p>完全不涉及。畫面中的積分只是分數，不能儲值、提現或兌換，重新整理即歸零。</p>
+    </details>
+    <details>
+      <summary>使用哪些前端技術？</summary>
+      <p>使用 HTML5 Canvas 2D、Web Audio API 與原生 JavaScript；符號預繪到離屏 Canvas，粒子使用固定容量物件池。</p>
+    </details>
+    <details>
+      <summary>支援哪些螢幕尺寸？</summary>
+      <p>支援橫屏與豎屏。預設依視窗比例自動切換，也可手動鎖定；並依 devicePixelRatio 調整畫質。</p>
+    </details>
+    <details>
+      <summary>結果是由前端決定的嗎？</summary>
+      <p>此示範版使用本地示範隨機數僅供視覺呈現。正式環境應由伺服器決定結果，前端只播放，並以 roundId 做冪等重連。</p>
+    </details>
+    <details>
+      <summary>可以直接部署到靜態託管平台嗎？</summary>
+      <p>可以。全站只有靜態檔案，無需建置步驟，適合 GitHub Pages、Cloudflare Pages、Firebase Hosting 或任何靜態託管服務。</p>
+    </details>
+  </section>
+  </main>
+
+  <footer>
+    <p>本站為技術展示用途，不提供任何博弈服務。Cookie / 分析：無。所有程式碼在瀏覽器本機執行。</p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+   * 0. 常識工具：緩動、插值、四捨五入、圓角矩形
+   * ============================================================ */
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var easeOutCubic = function (t) { return 1 - Math.pow(1 - t, 3); };
+  var easeOutBack = function (t) {
+    var c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+  function rr(g, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  /* ============================================================
+   * 1. 音訊管理：首次手勢解鎖，切背景 suspend / resume
+   * ============================================================ */
+  var audio = (function () {
+    var ac = null, enabled = true;
+
+    function unlock() {
+      if (ac) {
+        if (ac.state === 'suspended') ac.resume().catch(function () {});
+        return;
+      }
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try { ac = new AC(); } catch (e) { ac = null; }
+    }
+    function suspend() { if (ac && ac.state === 'running') ac.suspend().catch(function () {}); }
+    function resume() { if (ac && ac.state === 'suspended') ac.resume().catch(function () {}); }
+
+    function tone(freq, dur, type, gain, delay) {
+      if (!enabled || !ac || ac.state !== 'running') return;
+      var t = ac.currentTime + (delay || 0);
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain || 0.09, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(ac.destination);
+      o.start(t); o.stop(t + dur + 0.03);
+    }
+
+    return {
+      unlock: unlock, suspend: suspend, resume: resume,
+      enabled: function () { return enabled; },
+      toggle: function () { enabled = !enabled; return enabled; },
+      play: function (kind) {
+        if (kind === 'click') tone(620, 0.07, 'triangle', 0.07);
+        else if (kind === 'stop') tone(210, 0.09, 'square', 0.045);
+        else if (kind === 'win') {
+          [523, 659, 784].forEach(function (f, i) { tone(f, 0.22, 'sine', 0.09, i * 0.075); });
+        } else if (kind === 'big') {
+          [392, 523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.42, 'triangle', 0.075, i * 0.09); });
+        } else if (kind === 'free') {
+          [659, 880, 1174].forEach(function (f, i) { tone(f, 0.3, 'sine', 0.08, i * 0.12); });
+        }
+      }
+    };
+  })();
+
+  /* ============================================================
+   * 2. 符號定義：權重總和 100；scatter 為幸運草
+   *    所有圖形以 Canvas 路徑繪製，無外部圖片、無版權素材
+   * ============================================================ */
+  var SYMS = [
+    { id: 'cherry',  name: '櫻桃',   w: 26, pay: 2,  color: '#e5484d', draw: drawCherry  },
+    { id: 'lemon',   name: '檸檬',   w: 22, pay: 3,  color: '#ffd93d', draw: drawLemon   },
+    { id: 'bell',    name: '鈴鐺',   w: 18, pay: 5,  color: '#ffcf5c', draw: drawBell    },
+    { id: 'clover',  name: '幸運草', w: 14, pay: 8,  color: '#37c47a', draw: drawClover, scatter: true },
+    { id: 'diamond', name: '鑽石',   w: 10, pay: 12, color: '#4aa8ff', draw: drawDiamond },
+    { id: 'seven',   name: '7',      w: 7,  pay: 20, color: '#ff5a5f', draw: drawSeven   },
+    { id: 'crown',   name: '皇冠',   w: 3,  pay: 30, color: '#ffcf5c', draw: drawCrown   }
+  ];
+  var SYM_BY_ID = {};
+  SYMS.forEach(function (s) { SYM_BY_ID[s.id] = s; });
+
+  function drawCherry(g, s) {
+    var u = s / 100;
+    g.strokeStyle = '#4caf50'; g.lineWidth = 4 * u; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(50 * u, 30 * u); g.quadraticCurveTo(58 * u, 12 * u, 72 * u, 14 * u); g.stroke();
+    g.beginPath(); g.moveTo(50 * u, 30 * u); g.quadraticCurveTo(40 * u, 10 * u, 26 * u, 16 * u); g.stroke();
+    [[32, 62], [68, 66]].forEach(function (p) {
+      g.fillStyle = '#e5484d'; g.beginPath(); g.arc(p[0] * u, p[1] * u, 17 * u, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc((p[0] - 5) * u, (p[1] - 6) * u, 5 * u, 0, Math.PI * 2); g.fill();
+    });
+  }
+  function drawLemon(g, s) {
+    var u = s / 100;
+    g.fillStyle = '#ffd93d';
+    g.beginPath(); g.ellipse(50 * u, 52 * u, 32 * u, 21 * u, -0.25, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.30)';
+    g.beginPath(); g.ellipse(42 * u, 45 * u, 13 * u, 6 * u, -0.25, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#57b85a';
+    g.beginPath(); g.ellipse(78 * u, 34 * u, 10 * u, 5 * u, -0.5, 0, Math.PI * 2); g.fill();
+  }
+  function drawBell(g, s) {
+    var u = s / 100;
+    var grad = g.createLinearGradient(0, 20 * u, 0, 80 * u);
+    grad.addColorStop(0, '#fff0b8'); grad.addColorStop(1, '#d99b20');
+    g.fillStyle = grad;
+    g.beginPath(); g.moveTo(50 * u, 20 * u);
+    g.bezierCurveTo(74 * u, 24 * u, 76 * u, 58 * u, 84 * u, 72 * u);
+    g.lineTo(16 * u, 72 * u);
+    g.bezierCurveTo(24 * u, 58 * u, 26 * u, 24 * u, 50 * u, 20 * u); g.fill();
+    g.fillStyle = '#b87912';
+    rr(g, 14 * u, 70 * u, 72 * u, 8 * u, 4 * u); g.fill();
+    g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(50 * u, 82 * u, 6 * u, 0, Math.PI * 2); g.fill();
+  }
+  function drawClover(g, s) {
+    var u = s / 100;
+    g.fillStyle = '#37c47a';
+    [[50, 36], [34, 52], [66, 52], [50, 68]].forEach(function (p) {
+      g.beginPath(); g.arc(p[0] * u, p[1] * u, 15 * u, 0, Math.PI * 2); g.fill();
+    });
+    g.strokeStyle = '#228a52'; g.lineWidth = 4 * u; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(50 * u, 70 * u); g.lineTo(56 * u, 90 * u); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.arc(45 * u, 31 * u, 5 * u, 0, Math.PI * 2); g.fill();
+  }
+  function drawDiamond(g, s) {
+    var u = s / 100;
+    g.fillStyle = '#4aa8ff';
+    g.beginPath(); g.moveTo(50 * u, 14 * u); g.lineTo(84 * u, 45 * u);
+    g.lineTo(50 * u, 86 * u); g.lineTo(16 * u, 45 * u); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.40)';
+    g.beginPath(); g.moveTo(50 * u, 14 * u); g.lineTo(84 * u, 45 * u); g.lineTo(50 * u, 45 * u); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(10,50,90,.20)';
+    g.beginPath(); g.moveTo(16 * u, 45 * u); g.lineTo(50 * u, 45 * u); g.lineTo(50 * u, 86 * u); g.closePath(); g.fill();
+  }
+  function drawSeven(g, s) {
+    var u = s / 100;
+    g.font = 'bold ' + (72 * u) + 'px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 8 * u; g.strokeStyle = '#7a1015'; g.strokeText('7', 50 * u, 52 * u);
+    var grad = g.createLinearGradient(0, 16 * u, 0, 84 * u);
+    grad.addColorStop(0, '#ff8a8f'); grad.addColorStop(1, '#d62d33');
+    g.fillStyle = grad; g.fillText('7', 50 * u, 52 * u);
+  }
+  function drawCrown(g, s) {
+    var u = s / 100;
+    var grad = g.createLinearGradient(0, 20 * u, 0, 80 * u);
+    grad.addColorStop(0, '#fff0b0'); grad.addColorStop(1, '#e0a32e');
+    g.fillStyle = grad;
+    g.beginPath(); g.moveTo(16 * u, 34 * u); g.lineTo(30 * u, 62 * u);
+    g.lineTo(50 * u, 26 * u); g.lineTo(70 * u, 62 * u); g.lineTo(84 * u, 34 * u);
+    g.lineTo(78 * u, 78 * u); g.lineTo(22 * u, 78 * u); g.closePath(); g.fill();
+    [[50, 34, '#e5484d'], [30, 42, '#4aa8ff'], [70, 42, '#37c47a']].forEach(function (p) {
+      g.fillStyle = p[2]; g.beginPath(); g.arc(p[0] * u, p[1] * u, 5 * u, 0, Math.PI * 2); g.fill();
+    });
+  }
+
+  /* ============================================================
+   * 3. 離屏符號快取：尺寸變動時重建，執行期只做 drawImage
+   * ============================================================ */
+  var sprites = {};
+  function buildSprites() {
+    var w = Math.max(40, Math.round(L.cw)), h = Math.max(48, Math.round(L.ch));
+    SYMS.forEach(function (s) {
+      var c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      var g = c.getContext('2d');
+      var bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, '#e8eef7');
+      g.fillStyle = bg; rr(g, 1, 1, w - 2, h - 2, Math.min(14, w * 0.12)); g.fill();
+      g.strokeStyle = 'rgba(20,40,70,.16)'; g.lineWidth = 1.5; g.stroke();
+      g.save(); g.translate(0, 0);
+      s.draw(g, Math.min(w, h * 0.86));
+      g.restore();
+      sprites[s.id] = c;
+    });
+  }
+
+  /* ============================================================
+   * 4. 粒子物件池：金幣噴發，固定容量不产生垃圾
+   * ============================================================ */
+  function ParticlePool(n) {
+    this.items = [];
+    for (var i = 0; i < n; i++) {
+      this.items.push({ alive: false, x: 0, y: 0, vx: 0, vy: 0, r: 0, rot: 0, vr: 0, life: 0, max: 1 });
+    }
+  }
+  ParticlePool.prototype.spawn = function (o) {
+    for (var i = 0; i < this.items.length; i++) {
+      var p = this.items[i];
+      if (p.alive) continue;
+      p.alive = true; p.x = o.x; p.y = o.y;
+      p.vx = o.vx; p.vy = o.vy; p.r = o.r;
+      p.rot = Math.random() * 6.28; p.vr = (Math.random() - 0.5) * 12;
+      p.life = 0; p.max = o.max;
+      return p;
+    }
+    return null; // 池已滿就丟棄，避免瞬間配置大量物件
+  };
+  ParticlePool.prototype.burst = function (x, y, count, power) {
+    for (var i = 0; i < count; i++) {
+      var a = -Math.PI / 2 + (Math.random() - 0.5) * 1.5;
+      var v = (2.4 + Math.random() * 3.2) * power;
+      this.spawn({
+        x: x + (Math.random() - 0.5) * 60, y: y,
+        vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+        r: 5 + Math.random() * 6, max: 0.9 + Math.random() * 0.7
+      });
+    }
+  };
+  ParticlePool.prototype.update = function (dt) {
+    for (var i = 0; i < this.items.length; i++) {
+      var p = this.items[i];
+      if (!p.alive) continue;
+      p.life += dt;
+      if (p.life >= p.max) { p.alive = false; continue; }
+      p.vy += 15 * dt;           // 重力
+      p.x += p.vx * 60 * dt;
+      p.y += p.vy * 60 * dt;
+      p.rot += p.vr * dt;
+    }
+  };
+  ParticlePool.prototype.draw = function (g) {
+    for (var i = 0; i < this.items.length; i++) {
+      var p = this.items[i];
+      if (!p.alive) continue;
+      var a = clamp(1 - p.life / p.max, 0, 1);
+      g.save();
+      g.globalAlpha = a;
+      g.translate(p.x, p.y); g.rotate(p.rot);
+      var grad = g.createRadialGradient(-p.r * 0.3, -p.r * 0.3, 1, 0, 0, p.r);
+      grad.addColorStop(0, '#fff4c2'); grad.addColorStop(0.55, '#ffcf5c'); grad.addColorStop(1, '#c78b18');
+      g.fillStyle = grad;
+      g.beginPath(); g.ellipse(0, 0, p.r, p.r * 0.72, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(120,70,10,.55)'; g.lineWidth = 1; g.stroke();
+      g.restore();
+    }
+  };
+
+  /* ============================================================
+   * 5. 狀態機
+   * ============================================================ */
+  var S = {
+    IDLE: 'idle', SPINNING: 'spinning', STOPPING: 'stopping',
+    EVAL: 'evaluating', BIGWIN: 'bigwin', FREE: 'freespin'
+  };
+  var STATE_TEXT = {
+    idle: '待機', spinning: '旋轉中', stopping: '減速中',
+    evaluating: '結算中', bigwin: '大獎演出', freespin: '免費旋轉'
+  };
+  var state = S.IDLE;
+  function setState(s) {
+    state = s;
+    document.getElementById('state').textContent = STATE_TEXT[s] || s;
+    document.getElementById('spin').disabled = (s !== S.IDLE);
+  }
+
+  /* ============================================================
+   * 6. 遊戲狀態
+   * ============================================================ */
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d', { alpha: false });
+  var stage = document.getElementById('stage');
+  var W = 0, H = 0, DPR = 1, portrait = true;
+  var L = { x0: 0, y0: 0, cw: 60, ch: 72, freeW: 300 };
+  var STRIP_N = 24;
+  var reels = [];
+  var timers = [];
+  var particles = new ParticlePool(240);
+  var shake = 0, flash = 0, winLines = [], countUp = null;
+  var points = 0, freeSpins = 0, auto = false, orientMode = 'auto';
+  var roundSeq = 0, roundId = '', pending = null;
+  var hiddenAt = 0;
+
+  // 示範用 RNG：正式環境必須移除，改由伺服器回傳 grid
+  var DEMO_RNG = { next: function () { return Math.random(); } };
+  function pickSymbol() {
+    var r = DEMO_RNG.next() * 100, acc = 0;
+    for (var i = 0; i < SYMS.length; i++) {
+      acc += SYMS[i].w;
+      if (r < acc) return SYMS[i].id;
+    }
+    return SYMS[SYMS.length - 1].id;
+  }
+
+  // 五條賠付線：三橫 + 兩斜
+  var LINES = [
+    [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1]],
+    [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]],
+    [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2]],
+    [[0, 0], [1, 1], [2, 2], [3, 1], [4, 0]],
+    [[0, 2], [1, 1], [2, 0], [3, 1], [4, 2]]
+  ];
+
+  function later(ms, fn) { timers.push({ at: performance.now() + ms, fn: fn }); }
+  function processTimers(now) {
+    for (var i = timers.length - 1; i >= 0; i--) {
+      if (now >= timers[i].at) {
+        var fn = timers[i].fn;
+        timers.splice(i, 1);
+        fn();
+      }
+    }
+  }
+  function msg(t) { document.getElementById('msg').textContent = t; }
+  function hud() {
+    document.getElementById('pts').textContent = Math.round(points).toLocaleString('en-US');
+    document.getElementById('fs').textContent = freeSpins;
+  }
+
+  /* ============================================================
+   * 7. 尺寸與版面：橫豎屏共用一套座標，DPR 上限 2
+   * ============================================================ */
+  function applyOrientation() {
+    // 自動模式跟隨視窗比例：寬 > 高用橫屏，否則用豎屏
+    var want = orientMode;
+    if (want === 'auto') want = (window.innerWidth > window.innerHeight) ? 'landscape' : 'portrait';
+    var cur = stage.classList.contains('landscape') ? 'landscape'
+            : stage.classList.contains('portrait') ? 'portrait' : '';
+    if (cur === want) return;
+    stage.classList.remove('landscape', 'portrait');
+    stage.classList.add(want);
+  }
+
+  function resize() {
+    applyOrientation();
+    var r = stage.getBoundingClientRect();
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(280, Math.round(r.width));
+    H = Math.max(280, Math.round(r.height));
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    portrait = H > W;
+
+    var freeW = Math.min(W * (portrait ? 0.92 : 0.56), 660);
+    var cw = freeW / 5;
+    var ch = Math.min(cw * 1.18, (H - (portrait ? H * 0.30 : H * 0.24)) / 3);
+    L = {
+      x0: (W - freeW) / 2,
+      y0: portrait ? Math.max(120, H * 0.24) : Math.max(70, H * 0.16),
+      cw: cw, ch: ch, freeW: freeW
+    };
+    buildSprites();
+  }
+
+  function initReels() {
+    reels = [];
+    for (var c = 0; c < 5; c++) {
+      var items = [];
+      for (var i = 0; i < STRIP_N; i++) items.push(pickSymbol());
+      reels.push({
+        // 起始偏移用整數，避免首次載入時邊緣出現半個符號
+        items: items, offset: c,
+        speed: 0, target: 0, stopping: false, stopped: true,
+        stopAt: 0, stopStart: 0, from: 0, to: 0
+      });
+    }
+  }
+
+  /* ============================================================
+   * 8. 開局與結算（示範版）
+   * ============================================================ */
+  function spin() {
+    if (state !== S.IDLE) return;
+
+    roundId = 'demo_' + (++roundSeq);
+    var isFree = freeSpins > 0;
+    if (isFree) freeSpins--;
+
+    // 先決定結果，再讓滾輪「停到這個結果」——表現與結果分離
+    var grid = [];
+    for (var c = 0; c < 5; c++) {
+      var col = [];
+      for (var r = 0; r < 3; r++) col.push(pickSymbol());
+      grid.push(col);
+    }
+    for (var c2 = 0; c2 < 5; c2++) {
+      var reel = reels[c2];
+      var t = (Math.floor(reel.offset) + 8 + c2) % STRIP_N;
+      reel.target = t;
+      reel.items[t % STRIP_N] = grid[c2][0];
+      reel.items[(t + 1) % STRIP_N] = grid[c2][1];
+      reel.items[(t + 2) % STRIP_N] = grid[c2][2];
+      reel.speed = 9 + c2 * 1.4;
+      reel.stopping = false;
+      reel.stopped = false;
+      reel.stopAt = performance.now() + 480 + c2 * 250;
+    }
+    pending = { grid: grid, roundId: roundId, isFree: isFree };
+    winLines = [];
+    countUp = null;
+    setState(S.SPINNING);
+    audio.play('click');
+    msg(isFree ? ('免費旋轉 · 第 ' + (freeSpins + 1) + ' 次') : '滾輪旋轉中…');
+    hud();
+  }
+
+  function evaluateGrid(grid, isFree) {
+    var wins = [], total = 0, i, k;
+    for (i = 0; i < LINES.length; i++) {
+      var cells = LINES[i];
+      var first = grid[cells[0][0]][cells[0][1]];
+      var n = 1;
+      for (k = 1; k < cells.length; k++) {
+        if (grid[cells[k][0]][cells[k][1]] === first) n++;
+        else break;
+      }
+      if (n >= 3) {
+        var sym = SYM_BY_ID[first];
+        var amt = sym.pay * n * (isFree ? 2 : 1);
+        wins.push({ line: i, symbol: first, count: n, amount: amt });
+        total += amt;
+      }
+    }
+    var clovers = 0;
+    for (i = 0; i < grid.length; i++) {
+      for (k = 0; k < grid[i].length; k++) if (grid[i][k] === 'clover') clovers++;
+    }
+    var awardedFree = clovers >= 3 ? 5 : 0;
+    if (awardedFree) total += 100;
+    return { wins: wins, total: total, clovers: clovers, awardedFree: awardedFree };
+  }
+
+  function evaluate() {
+    setState(S.EVAL);
+    var res = evaluateGrid(pending.grid, pending.isFree);
+    pending.result = res;
+    winLines = res.wins.map(function (w) { return { line: w.line, symbol: w.symbol, amount: w.amount }; });
+
+    if (res.total > 0) {
+      audio.play('win');
+      countUp = { value: 0, target: res.total, dur: 0.65, t: 0 };
+      var cx = L.x0 + L.freeW / 2;
+      var cy = L.y0 + L.ch * 1.5;
+      particles.burst(cx, cy, 14, res.total > 200 ? 1.3 : 0.9);
+      msg('中獎！+' + res.total + ' 示範積分' + (res.awardedFree ? '　另獲 5 次免費旋轉' : ''));
+    } else {
+      msg('未中獎，再試一次。');
+    }
+
+    later(720, function () {
+      if (res.total >= 300) {
+        setState(S.BIGWIN);
+        audio.play('big');
+        flash = 1; shake = 12;
+        particles.burst(L.x0 + L.freeW * 0.25, L.y0 + L.ch * 2.2, 40, 1.6);
+        particles.burst(L.x0 + L.freeW * 0.75, L.y0 + L.ch * 2.2, 40, 1.6);
+        later(1900, settle);
+      } else {
+        settle();
+      }
+    });
+  }
+
+  function settle() {
+    var res = pending.result;
+    points += res.total;
+    if (res.awardedFree) {
+      freeSpins += res.awardedFree;
+      audio.play('free');
+    }
+    hud();
+    winLines = [];
+    setState(S.IDLE);
+    if (auto) later(420, spin);
+    else if (freeSpins > 0) later(420, spin);
+  }
+
+  /* ============================================================
+   * 9. 逐幀更新
+   * ============================================================ */
+  function update(dt, now) {
+    particles.update(dt);
+    if (shake > 0) shake = Math.max(0, shake - dt * 34);
+
+    if (countUp) {
+      countUp.t += dt;
+      var p = clamp(countUp.t / countUp.dur, 0, 1);
+      var shown = Math.round(countUp.target * easeOutCubic(p));
+      document.getElementById('pts').textContent = Math.round(points + shown).toLocaleString('en-US');
+      if (p >= 1) { countUp = null; hud(); }
+    }
+
+    if (state === S.SPINNING || state === S.STOPPING) {
+      var allStopped = true;
+      for (var i = 0; i < reels.length; i++) {
+        var reel = reels[i];
+        if (reel.stopped) continue;
+
+        if (!reel.stopping && now >= reel.stopAt) {
+          reel.stopping = true;
+          reel.stopStart = now;
+          reel.from = reel.offset;
+          // 找到大於目前位置、且與目標同餘的最小位置
+          reel.to = reel.target + Math.ceil((reel.from - reel.target) / STRIP_N) * STRIP_N;
+          if (reel.to <= reel.from) reel.to += STRIP_N;
+          setState(S.STOPPING);
+        }
+
+        if (reel.stopping) {
+          var t = clamp((now - reel.stopStart) / 540, 0, 1);
+          reel.offset = reel.from + (reel.to - reel.from) * easeOutBack(t);
+          if (t >= 1) {
+            reel.offset = reel.to % STRIP_N;
+            reel.stopped = true;
+            audio.play('stop');
+          }
+        } else {
+          reel.offset = (reel.offset + reel.speed * dt) % STRIP_N;
+        }
+        if (!reel.stopped) allStopped = false;
+      }
+      if (allStopped) evaluate();
+    }
+  }
+
+  /* ============================================================
+   * 10. 繪製
+   * ============================================================ */
+  function drawBackdrop() {
+    var g = ctx;
+    g.strokeStyle = 'rgba(255,255,255,.035)';
+    g.lineWidth = 1;
+    var step = 42;
+    for (var x = (W % step) / 2; x < W; x += step) {
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+    }
+    for (var y = (H % step) / 2; y < H; y += step) {
+      g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    }
+  }
+
+  function drawFrame() {
+    var g = ctx;
+    var pad = Math.max(8, L.cw * 0.13);
+    var fw = L.freeW + pad * 2;
+    var fh = L.ch * 3 + pad * 2;
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 28; g.shadowOffsetY = 12;
+    var grad = g.createLinearGradient(0, L.y0 - pad, 0, L.y0 + fh);
+    grad.addColorStop(0, '#1b3554'); grad.addColorStop(1, '#0d1b2a');
+    g.fillStyle = grad;
+    rr(g, L.x0 - pad, L.y0 - pad, fw, fh, 18); g.fill();
+    g.restore();
+    g.strokeStyle = 'rgba(255,207,92,.35)'; g.lineWidth = 2;
+    rr(g, L.x0 - pad, L.y0 - pad, fw, fh, 18); g.stroke();
+  }
+
+  function drawReels(now) {
+    var g = ctx;
+    for (var c = 0; c < 5; c++) {
+      var reel = reels[c];
+      var x = L.x0 + c * L.cw;
+      var base = Math.floor(reel.offset);
+      var frac = reel.offset - base;
+      g.save();
+      g.beginPath();
+      rr(g, x + 1, L.y0, L.cw - 2, L.ch * 3, 8);
+      g.clip();
+      g.fillStyle = '#f2f5fa';
+      g.fillRect(x, L.y0, L.cw, L.ch * 3);
+
+      for (var r = -1; r <= 3; r++) {
+        var idx = ((base + r) % STRIP_N + STRIP_N) % STRIP_N;
+        var sp = sprites[reel.items[idx]];
+        if (!sp) continue;
+        var y = L.y0 + (r - frac) * L.ch;
+        if (reel.speed > 3 && !reel.stopping) {
+          // 高速旋轉時疊一層半透明殘影，製造動態模糊
+          g.globalAlpha = 0.28;
+          g.drawImage(sp, x, y - L.ch * 0.16, L.cw, L.ch);
+          g.globalAlpha = 1;
+        }
+        g.drawImage(sp, x, y, L.cw, L.ch);
+      }
+
+      // 高速時蓋一層上下漸層，模擬滾輪陰影
+      var sh = g.createLinearGradient(0, L.y0, 0, L.y0 + L.ch * 3);
+      sh.addColorStop(0, 'rgba(6,16,28,.34)');
+      sh.addColorStop(0.18, 'rgba(6,16,28,0)');
+      sh.addColorStop(0.82, 'rgba(6,16,28,0)');
+      sh.addColorStop(1, 'rgba(6,16,28,.34)');
+      g.fillStyle = sh;
+      g.fillRect(x, L.y0, L.cw, L.ch * 3);
+      g.restore();
+    }
+  }
+
+  function drawLines(now) {
+    if (!winLines.length) return;
+    var g = ctx;
+    g.save();
+    g.setLineDash([9, 7]);
+    g.lineDashOffset = -(now / 28) % 16;
+    g.lineWidth = Math.max(2, L.cw * 0.035);
+    g.shadowColor = '#ffcf5c'; g.shadowBlur = 12;
+    g.strokeStyle = 'rgba(255,207,92,.92)';
+    winLines.forEach(function (w) {
+      g.beginPath();
+      LINES[w.line].forEach(function (cell, i) {
+        var x = L.x0 + cell[0] * L.cw + L.cw / 2;
+        var y = L.y0 + cell[1] * L.ch + L.ch / 2;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      });
+      g.stroke();
+    });
+    g.restore();
+  }
+
+  function drawBigWin(now) {
+    if (state !== S.BIGWIN) return;
+    var g = ctx;
+    var cx = W / 2, cy = L.y0 + L.ch * 1.5;
+    var pulse = 1 + Math.sin(now / 110) * 0.05;
+    g.save();
+    g.translate(cx, cy); g.scale(pulse, pulse);
+    g.font = '900 ' + Math.round(Math.min(W * 0.105, 64)) + 'px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 10; g.strokeStyle = '#5a2c00';
+    g.strokeText('BIG WIN', 0, 0);
+    var grad = g.createLinearGradient(0, -30, 0, 30);
+    grad.addColorStop(0, '#fff3bd'); grad.addColorStop(0.5, '#ffcf5c'); grad.addColorStop(1, '#e08b16');
+    g.fillStyle = grad;
+    g.fillText('BIG WIN', 0, 0);
+    g.font = '700 ' + Math.round(Math.min(W * 0.045, 28)) + 'px system-ui, sans-serif';
+    g.fillStyle = '#ffffff';
+    g.fillText('+' + pending.result.total + ' 示範積分', 0, Math.min(W * 0.085, 52));
+    g.restore();
+  }
+
+  function render(now) {
+    var g = ctx;
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.fillStyle = '#0a1420';
+    g.fillRect(0, 0, W, H);
+    g.save();
+    if (shake > 0) g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    drawBackdrop();
+    drawFrame();
+    drawReels(now);
+    drawLines(now);
+    particles.draw(g);
+    drawBigWin(now);
+    g.restore();
+    if (flash > 0) {
+      g.fillStyle = 'rgba(255,220,120,' + (flash * 0.28) + ')';
+      g.fillRect(0, 0, W, H);
+      flash = Math.max(0, flash - 0.022);
+    }
+  }
+
+  /* ============================================================
+   * 11. 主迴圈與事件
+   * ============================================================ */
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    processTimers(now);
+    update(dt, now);
+    render(now);
+    requestAnimationFrame(frame);
+  }
+
+  document.getElementById('spin').addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    audio.unlock();
+    spin();
+  });
+  document.getElementById('auto').addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    audio.unlock();
+    auto = !auto;
+    var b = document.getElementById('auto');
+    b.textContent = '自動：' + (auto ? '開' : '關');
+    b.classList.toggle('on', auto);
+    if (auto && state === S.IDLE) spin();
+    msg(auto ? '自動旋轉已開啟。' : '自動旋轉已關閉。');
+  });
+  document.getElementById('sound').addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    var on = audio.toggle();
+    if (on) audio.unlock();
+    var b = document.getElementById('sound');
+    b.textContent = '音效：' + (on ? '開' : '關');
+    b.classList.toggle('on', on);
+  });
+  document.getElementById('orient').addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    var modes = ['auto', 'landscape', 'portrait'];
+    var names = { auto: '自動', landscape: '橫屏', portrait: '豎屏' };
+    orientMode = modes[(modes.indexOf(orientMode) + 1) % modes.length];
+    stage.classList.remove('landscape', 'portrait');
+    if (orientMode !== 'auto') stage.classList.add(orientMode);
+    e.currentTarget.textContent = '方向：' + names[orientMode];
+    later(60, resize);
+  });
+
+  // iOS Safari：AudioContext 必須由手勢解鎖
+  document.addEventListener('pointerdown', function () { audio.unlock(); }, { once: true });
+
+  // 切到背景：計時器整體平移，避免回到前景時一次性爆發
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      hiddenAt = performance.now();
+      audio.suspend();
+    } else {
+      var d = performance.now() - hiddenAt;
+      timers.forEach(function (t) { t.at += d; });
+      last = performance.now();
+      audio.resume();
+    }
+  });
+
+  if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(stage);
+  else window.addEventListener('resize', resize);
+
+  resize();
+  initReels();
+  hud();
+  setState(S.IDLE);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

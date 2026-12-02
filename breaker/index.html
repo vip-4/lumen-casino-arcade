@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#05060f">
+<meta name="description" content="免费的单文件 HTML5 Canvas 打砖块街机演示：赛博朋克霓虹风格、老虎机符号计分、连击加成、键盘与触屏操作，无金钱或投注。">
+<meta name="keywords" content="HTML5 Canvas,打砖块,单文件游戏,Canvas 小游戏,赛博朋克,触屏游戏,键盘控制,Web Audio,前端演示,无投注">
+<meta name="author" content="Lumen Arcade">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<link rel="canonical" href="https://vip-4.github.io/lumen-casino-arcade/breaker/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lumen Arcade">
+<meta property="og:locale" content="zh_Hant_TW">
+<meta property="og:title" content="霓虹打磚塊 — 單檔 Canvas H5 街機演示">
+<meta property="og:description" content="單一 HTML 檔案、零外部依賴的 Canvas 打磚塊：六種老虎機符號計分、連擊加成、過關提速，支援鍵盤與觸屏。">
+<meta property="og:url" content="https://vip-4.github.io/lumen-casino-arcade/breaker/">
+<meta property="og:image" content="https://vip-4.github.io/lumen-casino-arcade/og.png">
+<meta property="og:image:alt" content="霓虹打磚塊遊戲畫面截圖">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="霓虹打磚塊 — 單檔 Canvas H5 街機演示">
+<meta name="twitter:description" content="單檔、零依賴、純積分的 Canvas 打磚塊，支援 PC 與手機。">
+<meta name="twitter:image" content="https://vip-4.github.io/lumen-casino-arcade/og.png">
+
+<title>霓虹幸運輪 · 老虎機打磚塊（Canvas H5）</title>
+<style>
+  /* ========== 1. 全域與主題色 ========== */
+  :root{
+    --bg:#05060f;
+    --cyan:#22e0ff;
+    --pink:#ff3b9d;
+    --gold:#ffe066;
+    --ink:#e8f4ff;
+    --muted:#8fa8bd;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    /* 賽博朋克霓虹光暈背景：兩層徑向漸層 + 深色底 */
+    background:
+      radial-gradient(1000px 620px at 50% -12%, #16204a 0%, transparent 62%),
+      radial-gradient(820px 520px at 50% 112%, #2a0b3d 0%, transparent 62%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:12px;gap:10px;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+
+  /* ========== 2. 標題 ========== */
+  .title{
+    margin:0;text-align:center;font-size:clamp(20px,4.6vw,30px);
+    font-weight:900;letter-spacing:.08em;
+    color:#fff;
+    text-shadow:0 0 8px var(--cyan),0 0 24px rgba(34,224,255,.55);
+  }
+  .title small{
+    display:block;margin-top:4px;font-size:11px;letter-spacing:.22em;
+    font-weight:600;color:var(--pink);text-shadow:0 0 10px rgba(255,59,157,.7);
+  }
+
+  /* ========== 3. 計分板（HUD） ========== */
+  .hud{
+    width:min(100%,460px);
+    display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
+  }
+  .stat{
+    background:rgba(12,22,40,.72);
+    border:1px solid rgba(34,224,255,.28);
+    border-radius:8px;padding:7px 4px;text-align:center;
+  }
+  .stat b{display:block;font-size:16px;color:var(--gold);font-variant-numeric:tabular-nums}
+  .stat span{font-size:10px;color:var(--muted);letter-spacing:.1em}
+
+  /* ========== 4. 遊戲舞台與畫布 ========== */
+  .stage{
+    position:relative;
+    /* 依視窗高度自動縮放，避免手機上超出螢幕 */
+    width:min(100%,460px,calc((100vh - 210px) * 2 / 3));
+    aspect-ratio:2/3;
+    border:1px solid rgba(34,224,255,.45);
+    border-radius:14px;overflow:hidden;
+    box-shadow:0 0 28px rgba(34,224,255,.18),inset 0 0 40px rgba(0,0,0,.55);
+    background:#0a0f24;
+  }
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+
+  /* ========== 5. 開始／結束覆蓋層 ========== */
+  .overlay{
+    position:absolute;inset:0;z-index:5;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(5,6,15,.82);
+    backdrop-filter:blur(4px);
+  }
+  .overlay[hidden]{display:none}
+  .panel{
+    width:86%;max-width:340px;
+    border:1px solid rgba(34,224,255,.55);
+    border-radius:14px;padding:26px 20px;text-align:center;
+    background:linear-gradient(180deg,rgba(18,30,58,.96),rgba(10,10,26,.96));
+    box-shadow:0 0 32px rgba(34,224,255,.2);
+  }
+  .panel h2{
+    margin:0 0 8px;font-size:26px;color:#fff;
+    text-shadow:0 0 12px var(--cyan);
+  }
+  .panel p{margin:0 0 16px;font-size:13px;line-height:1.7;color:var(--muted)}
+  .panel .big{font-size:30px;color:var(--gold);font-weight:900;margin:6px 0}
+  button{
+    appearance:none;border:0;cursor:pointer;
+    padding:12px 26px;border-radius:999px;
+    font-size:15px;font-weight:800;letter-spacing:.06em;
+    color:#04121c;
+    background:linear-gradient(90deg,var(--cyan),#8ef0ff);
+    box-shadow:0 0 20px rgba(34,224,255,.5);
+  }
+  button:active{transform:translateY(1px)}
+  button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+  /* ========== 6. 底部提示 ========== */
+  .tip{
+    width:min(100%,460px);text-align:center;
+    font-size:11px;line-height:1.6;color:var(--muted);
+  }
+  .tip b{color:var(--cyan)}
+  .skip{position:absolute;left:-9999px;top:0;background:#e8f4ff;color:#05060f;padding:8px 14px;border-radius:8px;z-index:20}
+  .skip:focus{left:12px;top:12px}
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://vip-4.github.io/lumen-casino-arcade/breaker/#website",
+      "name": "霓虹打磚塊",
+      "url": "https://vip-4.github.io/lumen-casino-arcade/breaker/",
+      "inLanguage": "zh-Hant",
+      "description": "單檔 HTML5 Canvas 打磚塊街機演示，純積分、無投注。"
+    },
+    {
+      "@type": "VideoGame",
+      "@id": "https://vip-4.github.io/lumen-casino-arcade/breaker/#game",
+      "name": "霓虹打磚塊",
+      "applicationCategory": "GameApplication",
+      "genre": ["Arcade", "Breakout"],
+      "operatingSystem": "Any modern browser",
+      "browserRequirements": "HTML5 Canvas, Web Audio API",
+      "inLanguage": "zh-Hant",
+      "isAccessibleForFree": true,
+      "description": "賽博朋克風打磚塊：移動擋板接球，擊碎老虎機符號磚塊取得分數，支援鍵盤與觸屏。",
+      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://vip-4.github.io/lumen-casino-arcade/breaker/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "這款遊戲涉及金錢或投注嗎？",
+          "acceptedAnswer": {"@type": "Answer", "text": "完全不涉及。所有符號只產生分數，不能儲值、提現或兌換。"}
+        },
+        {
+          "@type": "Question",
+          "name": "支援哪些輸入方式？",
+          "acceptedAnswer": {"@type": "Answer", "text": "PC 使用方向鍵或 A/D 移動、空白鍵發球；手機與平板可拖曳畫面移動擋板、輕觸發球。"}
+        },
+        {
+          "@type": "Question",
+          "name": "是否依賴外部資源？",
+          "acceptedAnswer": {"@type": "Answer", "text": "否。HTML、CSS、JavaScript 全在同一個檔案，音效由 Web Audio 即時合成，不需 CDN 或圖片素材。"}
+        }
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://vip-4.github.io/lumen-casino-arcade/breaker/#breadcrumb",
+      "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": "首頁", "item": "https://vip-4.github.io/lumen-casino-arcade/"},
+        {"@type": "ListItem", "position": 2, "name": "霓虹打磚塊", "item": "https://vip-4.github.io/lumen-casino-arcade/breaker/"}
+      ]
+    }
+  ]
+}
+</script>
+
+</head>
+<body>
+<a class="skip" href="#main">跳至主要內容</a>
+<nav aria-label="遊戲導覽" style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:12px;margin-bottom:2px">
+  <a href="../" style="color:#8fa8bd">返回首頁</a>
+  <strong style="color:#22e0ff">霓虹打磚塊</strong>
+</nav>
+<main id="main">
+
+  <!-- 標題 -->
+  <h1 class="title">霓虹幸運輪<small>SLOT BREAKER · CANVAS ARCADE</small></h1>
+
+  <!-- 計分板 -->
+  <div class="hud" aria-label="遊戲數據">
+    <div class="stat"><b id="score">0</b><span>得分</span></div>
+    <div class="stat"><b id="lives">♥♥♥</b><span>生命</span></div>
+    <div class="stat"><b id="level">1</b><span>關卡</span></div>
+    <div class="stat"><b id="combo">×0</b><span>連擊</span></div>
+  </div>
+
+  <!-- 遊戲舞台 -->
+  <div class="stage">
+    <canvas id="game" aria-label="打磚塊遊戲畫面"></canvas>
+
+    <!-- 開始面板 -->
+    <div class="overlay" id="overlay">
+      <div class="panel" id="panel-menu">
+        <h2>準備開始</h2>
+        <p>左右移動擋板，接住球並擊碎所有老虎機符號磚塊。<br>
+           不同符號有不同分值，連續擊中可累積連擊加成。</p>
+        <button id="startBtn" type="button">開始遊戲</button>
+      </div>
+      <!-- 結束面板（預設隱藏） -->
+      <div class="panel" id="panel-over" hidden>
+        <h2>遊戲結束</h2>
+        <p>本次得分</p>
+        <div class="big" id="finalScore">0</div>
+        <p>最高紀錄：<span id="bestScore">0</span></p>
+        <button id="againBtn" type="button">再玩一次</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 操作提示 -->
+  <div class="tip">
+    <b>PC</b>：← → 或 A / D 移動，空白鍵發球　｜　<b>手機</b>：拖曳畫面移動，輕觸發球
+    <br>最高紀錄：<span id="best">0</span>　<span id="hint"></span>
+  </div>
+
+<section class="faq" id="faq" aria-labelledby="faq-title" style="width:min(100%,460px);font-size:12px;line-height:1.8;color:#8fa8bd">
+  <h2 id="faq-title" style="font-size:15px;color:#e8f4ff;margin:14px 0 6px">常見問題</h2>
+  <details style="background:rgba(12,22,40,.72);border:1px solid rgba(34,224,255,.28);border-radius:8px;padding:8px 12px;margin:6px 0">
+    <summary style="cursor:pointer;color:#e8f4ff;font-weight:700">這款遊戲涉及金錢或投注嗎？</summary>
+    <p>完全不涉及。所有符號只產生分數，不能儲值、提現或兌換。</p>
+  </details>
+  <details style="background:rgba(12,22,40,.72);border:1px solid rgba(34,224,255,.28);border-radius:8px;padding:8px 12px;margin:6px 0">
+    <summary style="cursor:pointer;color:#e8f4ff;font-weight:700">支援哪些輸入方式？</summary>
+    <p>PC 使用方向鍵或 A/D 移動、空白鍵發球；手機可拖曳畫面移動擋板、輕觸發球。</p>
+  </details>
+  <details style="background:rgba(12,22,40,.72);border:1px solid rgba(34,224,255,.28);border-radius:8px;padding:8px 12px;margin:6px 0">
+    <summary style="cursor:pointer;color:#e8f4ff;font-weight:700">是否依賴外部資源？</summary>
+    <p>否。HTML、CSS、JavaScript 全在同一個檔案，音效由 Web Audio 即時合成。</p>
+  </details>
+</section>
+<footer style="width:min(100%,460px);text-align:center;font-size:11px;color:#8fa8bd;line-height:1.7;margin-top:10px">
+  本站為技術展示用途，不提供任何博弈服務。Cookie / 分析：無。所有程式碼在瀏覽器本機執行。
+</footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     1. 畫布初始化與高清適配
+     邏輯座標固定 480×720，實際像素依 devicePixelRatio 放大，
+     讓手機 Retina 螢幕也能清晰顯示。
+     ========================================================= */
+  const W = 480, H = 720;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  /* =========================================================
+     2. 遊戲狀態與全域變數
+     ========================================================= */
+  const S = { MENU: 'menu', READY: 'ready', PLAY: 'play', OVER: 'over' };
+  let state = S.MENU;
+
+  let score = 0;            // 當前分數
+  let lives = 3;            // 剩餘生命
+  let level = 1;            // 當前關卡
+  let combo = 0;            // 連擊次數
+  let ballSpeed = 5.2;      // 球速（隨關卡提升）
+  let particles = [];       // 粒子效果陣列
+  let banner = '';          // 過關提示文字
+  let bannerT = 0;          // 提示剩餘幀數
+
+  let best = Number(localStorage.getItem('slotBreakerBest') || 0);
+
+  /* =========================================================
+     3. 老虎機符號定義：象征、顏色、分值
+     （純視覺積分，不涉及任何投注或現金）
+     ========================================================= */
+  const SYMBOLS = [
+    { ch: '7',  color: '#ff3b6b', pts: 150 },  // 幸運 7
+    { ch: '◆', color: '#22e0ff', pts: 120 },  // 鑽石
+    { ch: '★', color: '#ffe066', pts: 100 },  // 星星
+    { ch: '♣', color: '#7dff9b', pts: 80  },  // 梅花
+    { ch: '♥', color: '#ff9f45', pts: 60  },  // 愛心
+    { ch: '◈', color: '#c77dff', pts: 90  }   // 寶石
+  ];
+
+  /* =========================================================
+     4. 遊戲物件：磚塊、擋板、球
+     ========================================================= */
+  let bricks = [];
+  const paddle = { x: W / 2, y: H - 52, w: 100, h: 14, target: null };
+  const ball = { x: W / 2, y: H - 70, vx: 0, vy: 0, r: 7, trail: [] };
+
+  // 建立 8×4 磚的陣列
+  function buildBricks() {
+    bricks = [];
+    const cols = 8, rows = 4, gap = 7, left = 22, top = 96;
+    const bw = (W - left * 2 - gap * (cols - 1)) / cols;
+    const bh = 28;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const sym = SYMBOLS[(r * cols + c + level) % SYMBOLS.length];
+        bricks.push({
+          x: left + c * (bw + gap),
+          y: top + r * (bh + gap),
+          w: bw, h: bh, sym: sym, alive: true
+        });
+      }
+    }
+  }
+
+  // 重置球到擋板上（等待發球）
+  function resetBall() {
+    ball.x = paddle.x;
+    ball.y = paddle.y - ball.r - 2;
+    ball.vx = 0; ball.vy = 0;
+    ball.trail = [];
+    state = S.READY;
+    setHint('按空白鍵 / 點擊畫面發球');
+  }
+
+  // 發球：給予隨機水平角度
+  function launchBall() {
+    if (state !== S.READY) return;
+    const dir = (Math.random() * 2 - 1) * 0.5;
+    ball.vx = ballSpeed * dir;
+    ball.vy = -ballSpeed * Math.sqrt(1 - dir * dir);
+    state = S.PLAY;
+    setHint('');
+    beep(520, 0.08, 'square');
+  }
+
+  // 產生擊碎磚塊的粒子
+  function spawnParticles(x, y, color) {
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 1 + Math.random() * 3;
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        life: 30, color: color, s: 2 + Math.random() * 3
+      });
+    }
+  }
+
+  /* =========================================================
+     5. 音效：使用 Web Audio 即時合成，無需外部音檔
+     ========================================================= */
+  let audioCtx = null;
+  function beep(freq, dur, type) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type || 'square';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.045, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) { /* 不支援音效時靜默忽略 */ }
+  }
+
+  /* =========================================================
+     6. 更新邏輯（每個動畫幀呼叫）
+     dt 為時間縮放係數，避免不同刷新率下速度不一致
+     ========================================================= */
+  function update(dt) {
+    // 6.1 粒子與過關提示始終更新
+    for (const p of particles) {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 0.12 * dt; p.life -= dt;
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      if (particles[i].life <= 0) particles.splice(i, 1);
+    }
+    if (bannerT > 0) bannerT -= dt;
+
+    // 6.2 擋板移動：鍵盤或直接跟隨指標目標
+    if (state === S.READY || state === S.PLAY) {
+      if (keys.left) paddle.x -= 8 * dt;
+      if (keys.right) paddle.x += 8 * dt;
+      if (paddle.target !== null) {
+        paddle.x += (paddle.target - paddle.x) * Math.min(1, 0.35 * dt);
+      }
+      paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, paddle.x));
+      if (state === S.READY) {
+        ball.x = paddle.x;
+        ball.y = paddle.y - ball.r - 2;
+      }
+    }
+
+    // 非進行中時不更新球
+    if (state !== S.PLAY) return;
+
+    // 6.3 球體位移與軌跡
+    ball.trail.push({ x: ball.x, y: ball.y });
+    if (ball.trail.length > 10) ball.trail.shift();
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+
+    // 6.4 牆壁反彈
+    if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); beep(220, .03); }
+    if (ball.x + ball.r > W) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); beep(220, .03); }
+    if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy = Math.abs(ball.vy); beep(220, .03); }
+
+    // 6.5 擋板反彈：依撞击位置改变角度（经典打砖块手感）
+    if (ball.vy > 0 &&
+        ball.y + ball.r >= paddle.y && ball.y - ball.r <= paddle.y + paddle.h &&
+        ball.x >= paddle.x - paddle.w / 2 - ball.r &&
+        ball.x <= paddle.x + paddle.w / 2 + ball.r) {
+      const off = Math.max(-1, Math.min(1, (ball.x - paddle.x) / (paddle.w / 2)));
+      const a = off * Math.PI / 3;
+      ball.vx = ballSpeed * Math.sin(a);
+      ball.vy = -ballSpeed * Math.cos(a);
+      ball.y = paddle.y - ball.r - 0.5;
+      combo = 0;               // 碰到挡板后连击归零
+      updateHUD();
+      beep(360, .06, 'triangle');
+    }
+
+    // 6.6 磚塊碰撞（每幀最多處理一塊，避免連續反彈錯亂）
+    for (const b of bricks) {
+      if (!b.alive) continue;
+      if (ball.x + ball.r < b.x || ball.x - ball.r > b.x + b.w ||
+          ball.y + ball.r < b.y || ball.y - ball.r > b.y + b.h) continue;
+
+      // 比較重疊量決定水平或垂直反彈
+      const overlapX = Math.min(ball.x + ball.r - b.x, b.x + b.w - (ball.x - ball.r));
+      const overlapY = Math.min(ball.y + ball.r - b.y, b.y + b.h - (ball.y - ball.r));
+      if (overlapX < overlapY) ball.vx = -ball.vx;
+      else ball.vy = -ball.vy;
+
+      b.alive = false;
+      combo++;
+      const gain = Math.round(b.sym.pts * (1 + (combo - 1) * 0.15));
+      score += gain;
+      spawnParticles(b.x + b.w / 2, b.y + b.h / 2, b.sym.color);
+      beep(440 + Math.min(combo, 12) * 30, .05, 'square');
+      updateHUD();
+      break;
+    }
+
+    // 6.7 球掉落：扣生命或結束遊戲
+    if (ball.y - ball.r > H) {
+      lives--;
+      updateHUD();
+      beep(140, .25, 'sawtooth');
+      if (lives <= 0) gameOver();
+      else resetBall();
+      return;
+    }
+
+    // 6.8 清空所有磚塊：進入下一關並提速
+    if (bricks.every(b => !b.alive)) {
+      level++;
+      ballSpeed = Math.min(8.5, ballSpeed + 0.35);
+      buildBricks();
+      banner = 'LEVEL ' + level;
+      bannerT = 60;
+      resetBall();
+      updateHUD();
+      beep(660, .18, 'triangle');
+    }
+  }
+
+  /* =========================================================
+     7. 繪圖邏輯
+     ========================================================= */
+  function roundRect(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function draw() {
+    // 7.1 背景漸層與網格
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0a0f24');
+    g.addColorStop(1, '#120722');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(80,140,190,.08)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    // 7.2 磚塊：霓虹外框 + 符號
+    for (const b of bricks) {
+      if (!b.alive) continue;
+      ctx.save();
+      ctx.shadowColor = b.sym.color; ctx.shadowBlur = 12;
+      ctx.fillStyle = b.sym.color + '33';
+      roundRect(ctx, b.x, b.y, b.w, b.h, 6);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = b.sym.color; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 16px system-ui';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(b.sym.ch, b.x + b.w / 2, b.y + b.h / 2 + 1);
+      ctx.restore();
+    }
+
+    // 7.3 擋板
+    ctx.save();
+    ctx.shadowColor = '#22e0ff'; ctx.shadowBlur = 18;
+    ctx.fillStyle = '#22e0ff';
+    roundRect(ctx, paddle.x - paddle.w / 2, paddle.y, paddle.w, paddle.h, 7);
+    ctx.fill();
+    ctx.restore();
+
+    // 7.4 球的拖尾與本體
+    for (let i = 0; i < ball.trail.length; i++) {
+      const t = ball.trail[i];
+      const a = (i + 1) / ball.trail.length * 0.35;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, ball.r * (0.4 + 0.6 * (i + 1) / ball.trail.length), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,224,102,' + a + ')';
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff8d0'; ctx.fill();
+    ctx.restore();
+
+    // 7.5 粒子
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / 30);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.s, p.s);
+    }
+    ctx.globalAlpha = 1;
+
+    // 7.6 連擊數字
+    if (combo > 2 && state === S.PLAY) {
+      ctx.fillStyle = '#ffe066';
+      ctx.font = 'bold 14px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('COMBO ×' + combo, ball.x, ball.y - 18);
+    }
+
+    // 7.7 過關提示
+    if (bannerT > 0) {
+      ctx.fillStyle = 'rgba(34,224,255,' + Math.min(1, bannerT / 30) + ')';
+      ctx.font = 'bold 38px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText(banner, W / 2, H / 2);
+    }
+
+    // 7.8 待發球提示
+    if (state === S.READY) {
+      ctx.fillStyle = 'rgba(232,244,255,.78)';
+      ctx.font = '16px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('按空白鍵或點擊畫面發球', W / 2, paddle.y - 34);
+    }
+  }
+
+  /* =========================================================
+     8. 主迴圈
+     ========================================================= */
+  let last = 0;
+  function loop(t) {
+    const dt = Math.min(2, (t - last) / 16.667 || 1);
+    last = t;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  /* =========================================================
+     9. DOM 與介面控制
+     ========================================================= */
+  const overlay = document.getElementById('overlay');
+  const panelMenu = document.getElementById('panel-menu');
+  const panelOver = document.getElementById('panel-over');
+
+  function updateHUD() {
+    document.getElementById('score').textContent = score;
+    document.getElementById('lives').textContent = '♥'.repeat(Math.max(0, lives)) || '—';
+    document.getElementById('level').textContent = level;
+    document.getElementById('combo').textContent = '×' + combo;
+    document.getElementById('best').textContent = best;
+  }
+  function setHint(t) { document.getElementById('hint').textContent = t; }
+
+  function showOverlay(which) {
+    overlay.hidden = false;
+    panelMenu.hidden = (which !== 'menu');
+    panelOver.hidden = (which !== 'over');
+  }
+  function startGame() {
+    score = 0; lives = 3; level = 1; combo = 0; ballSpeed = 5.2;
+    particles = []; banner = ''; bannerT = 0;
+    paddle.target = null;
+    buildBricks();
+    updateHUD();
+    overlay.hidden = true;
+    resetBall();
+    beep(600, .1, 'triangle');
+  }
+  function gameOver() {
+    state = S.OVER;
+    if (score > best) {
+      best = score;
+      localStorage.setItem('slotBreakerBest', String(best));
+    }
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('bestScore').textContent = best;
+    updateHUD();
+    showOverlay('over');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('againBtn').addEventListener('click', startGame);
+
+  /* =========================================================
+     10. 輸入：鍵盤（PC）與觸控／滑鼠（手機 + PC）
+     ========================================================= */
+  const keys = { left: false, right: false };
+
+  window.addEventListener('keydown', function (e) {
+    const k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') { keys.left = true; e.preventDefault(); }
+    if (k === 'arrowright' || k === 'd') { keys.right = true; e.preventDefault(); }
+    if (k === ' ' || k === 'enter') {
+      e.preventDefault();
+      if (state === S.MENU || state === S.OVER) startGame();
+      else if (state === S.READY) launchBall();
+    }
+  });
+  window.addEventListener('keyup', function (e) {
+    const k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') keys.left = false;
+    if (k === 'arrowright' || k === 'd') keys.right = false;
+  });
+
+  // 將螢幕座標換算成畫布邏輯座標
+  function pointerX(e) {
+    const r = canvas.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    return (cx - r.left) / r.width * W;
+  }
+  function onPointer(e) {
+    e.preventDefault();
+    paddle.target = pointerX(e);
+    if (state === S.READY) launchBall();
+  }
+  canvas.addEventListener('touchstart', onPointer, { passive: false });
+  canvas.addEventListener('touchmove', onPointer, { passive: false });
+  canvas.addEventListener('mousedown', onPointer);
+  canvas.addEventListener('mousemove', function (e) {
+    if (e.buttons === 1) onPointer(e);   // 按住滑鼠拖曳
+  });
+
+  /* =========================================================
+     11. 初始化
+     ========================================================= */
+  buildBricks();
+  updateHUD();
+  showOverlay('menu');
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
